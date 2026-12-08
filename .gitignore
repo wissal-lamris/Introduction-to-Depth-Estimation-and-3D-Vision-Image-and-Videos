@@ -1,0 +1,7 @@
+.venv/
+.venv3D/
+__pycache__/
+.ipynb_checkpoints/
+data/
+models/
+*.pt

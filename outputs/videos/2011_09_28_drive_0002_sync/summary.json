@@ -1,0 +1,14 @@
+{
+  "sequence": "2011_09_28_drive_0002_sync",
+  "threshold_m": 30.0,
+  "frames": 376,
+  "duration_s": 37.6,
+  "pedestrians": 16,
+  "cyclists": 1,
+  "detections": 659,
+  "pedestrians_in_danger": 16,
+  "alert_frames": 201,
+  "first_alert_s": 3.3,
+  "min_distance_m": 7.26,
+  "analysis_s": 219.1
+}

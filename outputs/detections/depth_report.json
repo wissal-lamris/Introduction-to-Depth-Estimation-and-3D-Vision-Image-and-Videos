@@ -1,0 +1,8 @@
+{
+  "scenes": 40,
+  "reference_pixels": 3416583,
+  "compared_pixels": 3006558,
+  "coverage": 0.8799897441391004,
+  "mae_m": 1.4455589116479306,
+  "rmse_m": 9.70332273129729
+}
