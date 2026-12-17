@@ -69,7 +69,7 @@ La scène 000122 s’affiche au démarrage. Le panneau latéral permet de choisi
 
 ## Détection de piétons et de cyclistes sur vidéo, avec alertes
 
-Cette extension applique la chaîne stéréo à des séquences vidéo KITTI raw (10 images par seconde). YOLO (`yolo11n`, sur CPU) détecte les personnes, les vélos et les motos sur la caméra gauche. Une personne dont la partie basse recouvre un deux-roues est classée **cycliste**, les autres sont des **piétons**. StereoSGBM et la triangulation existantes donnent la distance de chaque piéton, calculée comme la médiane des distances au centre de son cadre. Un suivi attribue un identifiant à chaque personne et mesure sa vitesse de rapprochement. Il prédit le déplacement du cadre d'une image à l'autre, puis associe les détections par recouvrement (IoU) ou par distance entre les centres, à condition que les couleurs (histogramme teinte/saturation) se ressemblent et que les distances stéréo restent cohérentes. Une personne perdue (occultée par une voiture, détection manquée) garde son identifiant pendant 3 s. Le suivi est recalculé à partir des détections enregistrées, sans relancer YOLO ni StereoSGBM. Une personne n'est comptée qu'à partir de 3 images, et une détection isolée ne déclenche pas d'alerte. Les personnes confirmées sont numérotées #1, #2, #3… dans leur ordre d'apparition ; les détections plus courtes sont affichées sans numéro.
+Cette extension applique la chaîne stéréo à des séquences vidéo KITTI raw (10 images par seconde). RetinaNet (ResNet-50 FPN v2 de torchvision, pré-entraîné sur COCO, exécuté sur CPU) détecte les personnes, les vélos et les motos sur la caméra gauche. Une personne dont la partie basse recouvre un deux-roues est classée **cycliste**, les autres sont des **piétons**. StereoSGBM et la triangulation existantes donnent la distance de chaque piéton, calculée comme la médiane des distances au centre de son cadre. Un suivi attribue un identifiant à chaque personne et mesure sa vitesse de rapprochement. Il prédit le déplacement du cadre d'une image à l'autre, puis associe les détections par recouvrement (IoU) ou par distance entre les centres, à condition que les couleurs (histogramme teinte/saturation) se ressemblent et que les distances stéréo restent cohérentes. Une personne perdue (occultée par une voiture, détection manquée) garde son identifiant pendant 3 s. Le suivi est recalculé à partir des détections enregistrées, sans relancer RetinaNet ni StereoSGBM. Une personne n'est comptée qu'à partir de 3 images, et une détection isolée ne déclenche pas d'alerte. Les personnes confirmées sont numérotées #1, #2, #3… dans leur ordre d'apparition ; les détections plus courtes sont affichées sans numéro.
 
 Niveaux d'alerte, pour un seuil réglable (10 m par défaut) :
 
@@ -97,7 +97,7 @@ Toutes les séquences présentes sont détectées automatiquement, même si l'ex
 .\.venv3D\Scripts\python.exe main.py video --all
 ```
 
-Options : `--step N` traite une image sur N, `--max-frames N` limite la longueur et `--reanalyse` refait la détection. Les poids YOLO sont téléchargés automatiquement dans `models/yolo11n.pt` au premier lancement.
+Options : `--step N` traite une image sur N, `--max-frames N` limite la longueur et `--reanalyse` refait la détection. Les poids de RetinaNet (environ 150 Mo) sont téléchargés automatiquement dans `models/torchvision` au premier lancement. Une séquence analysée avec un autre détecteur est automatiquement réanalysée.
 
 Chaque séquence produit dans `outputs/videos/<séquence>/` la vidéo annotée `pedestrians.mp4` (H.264), `detections.csv` (image, temps, identifiant, type, cadre, confiance, distance, vitesse de rapprochement) et `summary.json` (piétons, cyclistes, personnes en danger, première alerte, distance minimale). La détection est faite une seule fois. Changer le seuil régénère uniquement la vidéo.
 
@@ -107,4 +107,4 @@ Dans l'interface Streamlit, l'onglet **Vidéo piétons** permet de choisir la s�
 
 - Avec 128 niveaux de disparité, StereoSGBM ne mesure pas les distances inférieures à environ 3 m. Les bords gauches de l'image n'ont pas non plus de profondeur.
 - La vitesse de rapprochement est relative au véhicule : quand la voiture avance, un piéton immobile devant elle « se rapproche ».
-- Le traitement n'est pas en temps réel sur CPU (environ 2 à 5 images par seconde selon le processeur).
+- Le traitement n'est pas en temps réel sur CPU (environ 1 image par seconde selon le processeur, détection RetinaNet et stéréo comprises).

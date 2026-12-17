@@ -18,8 +18,6 @@ from src.depth_estimation import load_projections, triangulate
 from src.stereo_matching import compute_sgbm
 
 FPS = 10.0  # KITTI raw sequences are recorded at 10 Hz.
-PERSON = 0  # COCO class indices used by YOLO: person, bicycle, motorcycle.
-TWO_WHEELERS = (1, 3)
 GREEN, ORANGE, RED = (60, 200, 60), (0, 165, 255), (0, 0, 255)
 DETECTION_FIELDS = ("frame", "time_s", "track_id", "x1", "y1", "x2", "y2", "confidence",
                     "distance_m", "approach_speed_mps", "track_hits", "kind")
@@ -76,28 +74,50 @@ def missing_parts(root):
 
 # ---------------------------------------------------------------- detection
 
+DETECTOR = "retinanet_resnet50_fpn_v2"  # stored in analysis.json; another detector means a new analysis
+
+
 class PedestrianDetector:
-    """YOLO person detector; the weights are downloaded once into models/."""
+    """RetinaNet (ResNet-50 FPN v2, torchvision) pre-trained on COCO, run on CPU.
 
-    def __init__(self, weights, confidence=0.35, image_size=960):
-        from ultralytics import YOLO
+    The weights (about 150 MB) are downloaded once into cache_dir (models/torchvision).
+    """
 
-        weights = Path(weights)
-        weights.parent.mkdir(parents=True, exist_ok=True)
-        self.model = YOLO(str(weights))
-        self.confidence = confidence
-        self.image_size = image_size
+    def __init__(self, cache_dir, confidence=0.4):
+        import torch
+        from torchvision.models.detection import (RetinaNet_ResNet50_FPN_V2_Weights,
+                                                  retinanet_resnet50_fpn_v2)
+
+        Path(cache_dir).mkdir(parents=True, exist_ok=True)
+        torch.hub.set_dir(str(cache_dir))
+        weights = RetinaNet_ResNet50_FPN_V2_Weights.COCO_V1
+        self.model = retinanet_resnet50_fpn_v2(weights=weights, score_thresh=confidence).eval()
+        categories = weights.meta["categories"]
+        self.person = categories.index("person")
+        self.wheels = {categories.index("bicycle"), categories.index("motorcycle")}
+        self.torch = torch
 
     def __call__(self, image):
         """Persons as (box, score, kind); kind is "cycliste" when the person rides a two-wheeler."""
-        result = self.model.predict(image, classes=[PERSON, *TWO_WHEELERS], conf=self.confidence,
-                                    imgsz=self.image_size, device="cpu", verbose=False)[0]
-        boxes = result.boxes.xyxy.numpy().round().astype(int).tolist()
-        scores = result.boxes.conf.numpy().tolist()
-        classes = result.boxes.cls.numpy().astype(int).tolist()
-        wheels = [box for box, label in zip(boxes, classes) if label in TWO_WHEELERS]
+        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        tensor = self.torch.from_numpy(rgb).permute(2, 0, 1).float().div(255)
+        with self.torch.inference_mode():
+            result = self.model([tensor])[0]
+        boxes = result["boxes"].round().int().tolist()
+        scores = result["scores"].tolist()
+        labels = result["labels"].tolist()
+        wheels = [box for box, label in zip(boxes, labels) if label in self.wheels]
         return [(tuple(box), float(score), "cycliste" if rides(box, wheels) else "pieton")
-                for box, score, label in zip(boxes, scores, classes) if label == PERSON]
+                for box, score, label in zip(boxes, scores, labels) if label == self.person]
+
+
+def needs_analysis(destination, step):
+    """True when no analysis exists for this step or it was made with another detector (e.g. YOLO)."""
+    path = Path(destination) / "analysis.json"
+    if not path.is_file() or not (Path(destination) / "detections.csv").is_file():
+        return True
+    meta = json.loads(path.read_text())
+    return meta.get("step") != step or meta.get("detector") != DETECTOR
 
 
 def rides(person, wheels, min_cover=0.3):
@@ -274,7 +294,7 @@ def analyse_sequence(sequence, detector, destination, step=1, max_frames=None, p
         writer.writerow(DETECTION_FIELDS)
         writer.writerows(rows)
     meta = {"sequence": sequence["name"], "frames": [sequence["frames"].index(name) for name in frames],
-            "step": step, "analysis_s": round(time.perf_counter() - start, 1)}
+            "step": step, "detector": DETECTOR, "analysis_s": round(time.perf_counter() - start, 1)}
     (destination / "analysis.json").write_text(json.dumps(meta, indent=2))
     track_detections(sequence, destination)
     return destination
@@ -291,7 +311,7 @@ def save_detections(destination, rows):
 def track_detections(sequence, destination, progress=None):
     """(Re)compute identifiers, number of sightings and approach speeds from the saved detections.
 
-    Only images are re-read (no YOLO, no SGBM), so improving the tracker never needs a new analysis.
+    Only images are re-read (no detector, no SGBM), so improving the tracker never needs a new analysis.
     """
     destination = Path(destination)
     meta = json.loads((destination / "analysis.json").read_text())
@@ -405,7 +425,7 @@ def draw_frame(image, rows, threshold, sequence_name, frame, time_s, kinds=None,
     cyclists = sum((kinds or {}).get(row["track_id"], row["kind"]) == "cycliste" for row in rows)
     cv2.putText(image, f"{sequence_name}  |  image {frame}  |  {time_s:.1f} s  |  pietons : "
                        f"{len(rows) - cyclists}  |  cyclistes : {cyclists}"
-                       f"  |  seuil : {threshold:.0f} m", (8, 21), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                       f"  |  seuil : {threshold:g} m", (8, 21), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
                 (255, 255, 255), 1, cv2.LINE_AA)
     if closest is not None:
         message = f"ALERTE : OBSTACLE PROCHE ({closest:.1f} m)"

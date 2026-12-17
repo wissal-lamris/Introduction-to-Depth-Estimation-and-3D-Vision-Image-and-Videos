@@ -230,6 +230,7 @@
     226
   ],
   "step": 1,
-  "analysis_s": 243.0,
+  "detector": "retinanet_resnet50_fpn_v2",
+  "analysis_s": 606.9,
   "tracker": 2
 }

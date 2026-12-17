@@ -21,7 +21,7 @@ KITTI = ROOT / "data" / "KITTI"
 MODEL = ROOT / "models" / "kitti_foreground.pt"
 OUT = ROOT / "outputs" / "detections"
 KITTI_RAW = ROOT / "data" / "KITTI_raw"
-YOLO_WEIGHTS = ROOT / "models" / "yolo11n.pt"
+DETECTOR_CACHE = ROOT / "models" / "torchvision"
 VIDEOS = ROOT / "outputs" / "videos"
 
 
@@ -159,7 +159,8 @@ def predict(scene, split, destination=None):
 
 def video(names, threshold, step, max_frames, reanalyse):
     """Pedestrian detection with stereo distance and alerts on one or several KITTI raw sequences."""
-    from src.pedestrian_video import PedestrianDetector, analyse_sequence, find_sequences, missing_parts
+    from src.pedestrian_video import (PedestrianDetector, analyse_sequence, find_sequences, missing_parts,
+                                      needs_analysis)
     from src.pedestrian_video import render_video
 
     for problem in missing_parts(KITTI_RAW):
@@ -177,8 +178,8 @@ def video(names, threshold, step, max_frames, reanalyse):
     detector = None
     for name in names:
         destination = VIDEOS / name
-        if reanalyse or not (destination / "detections.csv").is_file():
-            detector = detector or PedestrianDetector(YOLO_WEIGHTS)
+        if reanalyse or needs_analysis(destination, step):
+            detector = detector or PedestrianDetector(DETECTOR_CACHE)
             print(f"Analyse de {name} ({len(sequences[name]['frames'][::step][:max_frames])} images)...",
                   flush=True)
             analyse_sequence(sequences[name], detector, destination, step, max_frames,

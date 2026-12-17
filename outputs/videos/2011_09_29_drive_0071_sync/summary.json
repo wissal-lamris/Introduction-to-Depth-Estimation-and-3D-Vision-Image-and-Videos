@@ -3,12 +3,12 @@
   "threshold_m": 10.0,
   "frames": 530,
   "duration_s": 106.0,
-  "pedestrians": 105,
-  "cyclists": 5,
-  "detections": 3129,
-  "pedestrians_in_danger": 90,
-  "alert_frames": 432,
+  "pedestrians": 141,
+  "cyclists": 11,
+  "detections": 4284,
+  "pedestrians_in_danger": 115,
+  "alert_frames": 439,
   "first_alert_s": 0.2,
   "min_distance_m": 3.56,
-  "analysis_s": 448.5
+  "analysis_s": 1711.0
 }

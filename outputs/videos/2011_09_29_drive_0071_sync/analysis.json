@@ -533,6 +533,7 @@
     1058
   ],
   "step": 2,
-  "analysis_s": 448.5,
+  "detector": "retinanet_resnet50_fpn_v2",
+  "analysis_s": 1711.0,
   "tracker": 2
 }
